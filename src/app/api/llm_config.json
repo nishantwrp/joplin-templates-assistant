@@ -1,6 +1,6 @@
 {
   "geminiToOpenaiSplitRatio": 0.5,
-  "geminiModel": "gemini-3.5-flash",
-  "openaiModel": "gpt-5.4-nano",
+  "geminiModel": "gemini-helium",
+  "openaiModel": "gpt-6-luna",
   "timeout_secs": 45
 }
