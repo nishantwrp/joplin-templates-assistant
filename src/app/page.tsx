@@ -124,7 +124,8 @@ export default function Home() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [dialogHtml, setDialogHtml] = useState("");
   const dialogResolverRef = useRef<((value: any) => void) | null>(null);
-  const formRef = useRef<HTMLFormElement>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const dialogBodyRef = useRef<HTMLDivElement>(null);
 
   const chatHistoryRef = useRef<HTMLDivElement>(null);
   const copyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -174,13 +175,13 @@ export default function Home() {
     }
   }, [messages, isChatLoading]);
 
-  const handleCloseDemoModal = () => {
+  const handleCloseDemoModal = useCallback(() => {
     if (dontShowDemoAgain) {
       localStorage.setItem("hide-demo-video", "true");
     }
     setIsDemoModalOpen(false);
     videoPlayedRef.current = false;
-  };
+  }, [dontShowDemoAgain]);
 
   // Track demo modal display
   useEffect(() => {
@@ -378,7 +379,7 @@ export default function Home() {
     });
   }, []);
 
-  const handleDialogClose = (action: 'ok' | 'cancel') => {
+  const handleDialogClose = useCallback((action: 'ok' | 'cancel') => {
     const resolver = dialogResolverRef.current;
     if (!resolver) return;
 
@@ -402,6 +403,64 @@ export default function Home() {
     setIsDialogOpen(false);
     setDialogHtml("");
     dialogResolverRef.current = null;
+    formRef.current = null;
+  }, []);
+
+  // Intercept native submit on injected variables form and focus the first field
+  useEffect(() => {
+    if (!isDialogOpen || !dialogBodyRef.current) {
+      formRef.current = null;
+      return;
+    }
+
+    const form = dialogBodyRef.current.querySelector('form');
+    formRef.current = form;
+
+    const firstField = dialogBodyRef.current.querySelector<HTMLElement>(
+      'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])'
+    );
+    firstField?.focus();
+
+    if (!form) return;
+
+    const handleFormSubmit = (e: SubmitEvent) => {
+      e.preventDefault();
+      handleDialogClose('ok');
+    };
+
+    form.addEventListener('submit', handleFormSubmit);
+    return () => {
+      form.removeEventListener('submit', handleFormSubmit);
+    };
+  }, [isDialogOpen, dialogHtml, handleDialogClose]);
+
+  // Close active modal on Escape
+  useEffect(() => {
+    if (!isDialogOpen && !isDemoModalOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      if (isDialogOpen) {
+        handleDialogClose('cancel');
+      } else if (isDemoModalOpen) {
+        handleCloseDemoModal();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDialogOpen, isDemoModalOpen, handleDialogClose, handleCloseDemoModal]);
+
+  const handleDialogKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'BUTTON') return;
+    if (target.tagName === 'TEXTAREA' && !e.metaKey && !e.ctrlKey) return;
+
+    e.preventDefault();
+    handleDialogClose('ok');
   };
 
   const handleTryItOut = async () => {
@@ -440,7 +499,13 @@ export default function Home() {
       {/* Demo Video Modal */}
       {isDemoModalOpen && (
         <div className={styles.modalOverlay} onClick={handleCloseDemoModal}>
-          <div className={`${styles.modalContent} ${styles.videoModalContent}`} onClick={(e) => e.stopPropagation()}>
+          <div
+            className={`${styles.modalContent} ${styles.videoModalContent}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Albus Demo Video"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className={styles.modalHeader}>Albus Demo Video</div>
             <div className={styles.modalBody}>
               <div className={styles.videoContainer}>
@@ -475,24 +540,26 @@ export default function Home() {
       {/* Modal Dialog */}
       {isDialogOpen && (
         <div className={styles.modalOverlay} onClick={() => handleDialogClose('cancel')}>
-          <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+          <div
+            className={styles.modalContent}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Template Variables"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={handleDialogKeyDown}
+          >
             <div className={styles.modalHeader}>Template Variables</div>
             <div className={styles.modalBody}>
               <div
+                ref={dialogBodyRef}
                 dangerouslySetInnerHTML={{ __html: dialogHtml }}
-                ref={(el) => {
-                  if (el) {
-                    const form = el.querySelector('form');
-                    if (form) (formRef as any).current = form;
-                  }
-                }}
               />
             </div>
             <div className={styles.modalFooter}>
-              <button className={styles.cancelButton} onClick={() => handleDialogClose('cancel')}>
+              <button type="button" className={styles.cancelButton} onClick={() => handleDialogClose('cancel')}>
                 Cancel
               </button>
-              <button className={styles.tryButton} onClick={() => handleDialogClose('ok')}>
+              <button type="button" className={styles.tryButton} onClick={() => handleDialogClose('ok')}>
                 OK
               </button>
             </div>
