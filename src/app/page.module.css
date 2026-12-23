@@ -226,7 +226,7 @@
   font-size: 85%;
   background-color: var(--button-secondary-hover);
   border-radius: 6px;
-  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
 }
 
 .renderedPreview pre {
@@ -259,7 +259,7 @@
   border: 1px solid #ffa39e;
   border-radius: 8px;
   margin: 16px;
-  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
   font-size: 14px;
   white-space: pre-wrap;
 }
@@ -595,6 +595,15 @@
   40% { transform: scale(1.0); }
 }
 
+.container {
+  --background: #fff;
+  --foreground: #171717;
+  --button-secondary-border: #e5e5e5;
+  --button-secondary-hover: #f5f5f5;
+  --text-primary: #000;
+  --text-secondary: #666666;
+}
+
 @media (prefers-color-scheme: dark) {
   .container {
     --background: #0a0a0a;
@@ -602,15 +611,6 @@
     --button-secondary-border: #222;
     --button-secondary-hover: #1a1a1a;
     --text-primary: #fff;
-  }
-}
-
-@media (prefers-color-scheme: light) {
-  .container {
-    --background: #fff;
-    --foreground: #171717;
-    --button-secondary-border: #e5e5e5;
-    --button-secondary-hover: #f5f5f5;
-    --text-primary: #000;
+    --text-secondary: #a1a1a1;
   }
 }
