@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenAI, Type } from '@google/genai';
 import { trace } from '@opentelemetry/api';
 import OpenAI from 'openai';
 import { readFileSync } from 'fs';
@@ -112,16 +112,35 @@ export async function POST(req: NextRequest) {
 
     const aiPromise = (async () => {
       if (llmProvider === 'gemini') {
-        const genAI = new GoogleGenerativeAI(process.env.gemini_api_key || '');
-        const model = genAI.getGenerativeModel({ model: llmModel });
+        const ai = new GoogleGenAI({ apiKey: process.env.gemini_api_key || '' });
 
-        const result = await model.generateContent([systemContext, userPrompt]);
-        const text = result.response.text();
+        const response = await ai.models.generateContent({
+          model: llmModel,
+          contents: userPrompt,
+          config: {
+            systemInstruction: systemContext,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                response: { type: Type.STRING },
+                updateTemplate: { type: Type.BOOLEAN },
+                suggestedTemplate: { type: Type.STRING },
+              },
+              required: ['response', 'updateTemplate', 'suggestedTemplate'],
+            },
+          },
+        });
 
-        const jsonMatch = text.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          return JSON.parse(jsonMatch[0]);
-        } else {
+        const text = response.text || '';
+
+        try {
+          return JSON.parse(text);
+        } catch {
+          const jsonMatch = text.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            return JSON.parse(jsonMatch[0]);
+          }
           return { response: text, suggestedTemplate: currentTemplate, updateTemplate: false };
         }
       } else {
