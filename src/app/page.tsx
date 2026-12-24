@@ -126,6 +126,7 @@ export default function Home() {
   const dialogResolverRef = useRef<((value: any) => void) | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
   const dialogBodyRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const chatHistoryRef = useRef<HTMLDivElement>(null);
   const copyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -372,6 +373,7 @@ export default function Home() {
       event_category: 'engagement',
       event_label: 'Variable Input'
     });
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setDialogHtml(html);
     setIsDialogOpen(true);
     return new Promise<any>((resolve) => {
@@ -404,6 +406,12 @@ export default function Home() {
     setDialogHtml("");
     dialogResolverRef.current = null;
     formRef.current = null;
+
+    const prevFocus = previousFocusRef.current;
+    previousFocusRef.current = null;
+    if (prevFocus && prevFocus.isConnected) {
+      prevFocus.focus();
+    }
   }, []);
 
   // Intercept native submit on injected variables form and focus the first field
@@ -439,7 +447,7 @@ export default function Home() {
     if (!isDialogOpen && !isDemoModalOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
       e.preventDefault();
       if (isDialogOpen) {
         handleDialogClose('cancel');
@@ -456,8 +464,13 @@ export default function Home() {
     if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
 
     const target = e.target as HTMLElement;
-    if (target.tagName === 'BUTTON') return;
-    if (target.tagName === 'TEXTAREA' && !e.metaKey && !e.ctrlKey) return;
+    if (target.tagName === 'BUTTON' || target.tagName === 'A') return;
+    if (e.metaKey || e.ctrlKey) {
+      e.preventDefault();
+      handleDialogClose('ok');
+      return;
+    }
+    if (target.tagName !== 'INPUT') return;
 
     e.preventDefault();
     handleDialogClose('ok');
